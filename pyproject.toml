@@ -1,0 +1,21 @@
+[build-system]
+requires = ["scikit-build-core>=0.10", "nanobind>=2.0"]
+build-backend = "scikit_build_core.build"
+
+[project]
+name = "my-gbp-cpp"
+version = "0.1.0"
+description = "C++17/OpenMP Gaussian Belief Propagation solver for Euclidean, SE(2), SE(3), and custom manifolds"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.8"
+dependencies = ["numpy"]
+
+[project.optional-dependencies]
+test = ["scipy"]
+
+[tool.scikit-build]
+minimum-version = "build-system.requires"
+cmake.build-type = "Release"
+cmake.define.MY_GBP_BUILD_PYTHON = "ON"
+wheel.packages = []

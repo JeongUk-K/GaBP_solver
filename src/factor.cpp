@@ -96,7 +96,8 @@ void Factor::linearize(States states) {
         weighted_transpose *= evaluate_huber(squared_norm, *huber_threshold).weight;
     }
     information.eta = -weighted_transpose * error;
-    information.lam = weighted_transpose * J;
+    const Matrix lam = weighted_transpose * J;
+    information.lam = 0.5 * (lam + lam.transpose());
     references = std::move(states);
 }
 

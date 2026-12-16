@@ -143,6 +143,11 @@ void MultiRobotGraph_my_gbp::iterate_external(bool local_relin, double update_we
     if (!(update_weight > 0.0 && update_weight <= 1.0)) {
         throw std::invalid_argument("update_weight must be in (0, 1]");
     }
+    const Options& robot_options = graphs_.front()->options;
+    if (!(robot_options.eta_damping >= 0.0 && robot_options.eta_damping < 1.0)) {
+        throw std::invalid_argument("eta_damping must be in [0, 1)");
+    }
+    cross_graph_.options = robot_options;
     std::unordered_set<Variable*> endpoints;
     for (const auto& factor : cross_graph_.factors_) {
         for (const auto* endpoint : factor->variables) {

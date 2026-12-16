@@ -39,7 +39,8 @@ Gaussian Gaussian::rebase(const Manifold& manifold, const Matrix& new_reference)
     } else {
         const Matrix jacobian = manifold.rebase_jacobian(reference, new_reference, offset);
         result.eta = jacobian.transpose() * (eta - lam * offset);
-        result.lam = jacobian.transpose() * lam * jacobian;
+        const Matrix rebased_lam = jacobian.transpose() * lam * jacobian;
+        result.lam = 0.5 * (rebased_lam + rebased_lam.transpose());
     }
     return result;
 }

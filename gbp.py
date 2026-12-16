@@ -84,6 +84,9 @@ class FactorGraph(NativeFactorGraph):
 
     @eta_damping.setter
     def eta_damping(self, value):
+        value = float(value)
+        if not (0.0 <= value < 1.0):
+            raise ValueError("eta_damping must be in [0, 1)")
         self._options.eta_damping = value
 
     @property
@@ -237,8 +240,10 @@ class FactorGraph(NativeFactorGraph):
         super().synchronous_iteration(local_relin, update_weight)
 
     def solve(self, max_iters=200, tol=1e-6, local_relin=True, robustify=False,
-              monitoring=False, history=False, history_path=None):
+              monitoring=False, history=False, history_path=None, *, update_weight=1.0):
         """Run until the belief step is smaller than tol, preserving the CSV history format."""
+        if not (0.0 < update_weight <= 1.0):
+            raise ValueError("update_weight must be in (0, 1]")
         if monitoring:
             print("Solving factor graph with", self.n_var_nodes, "variables and", self.n_factor_nodes, "factors")
 
@@ -251,7 +256,7 @@ class FactorGraph(NativeFactorGraph):
         for iteration in range(1, max_iters + 1):
             start = perf_counter()
             previous = self.get_states()
-            self.synchronous_iteration(local_relin=local_relin)
+            self.synchronous_iteration(local_relin=local_relin, update_weight=update_weight)
             if history:
                 frame = {
                     "iter": iteration,

@@ -28,9 +28,21 @@ void check_update_weight(double weight) {
     }
 }
 
+void check_eta_damping(double damping) {
+    if (!(damping >= 0.0 && damping < 1.0)) {
+        throw std::invalid_argument("eta_damping must be in [0, 1)");
+    }
+}
+
+Matrix symmetrize(const Matrix& matrix) {
+    return 0.5 * (matrix + matrix.transpose());
+}
+
 }  // namespace
 
-FactorGraph::FactorGraph(Options options) : options(options) {}
+FactorGraph::FactorGraph(Options options) : options(options) {
+    check_eta_damping(this->options.eta_damping);
+}
 
 const Variable& FactorGraph::add_variable(Manifold manifold, Matrix mean, Matrix covariance,
                                          std::optional<Matrix> initial_covariance) {
@@ -260,25 +272,27 @@ std::vector<Gaussian> FactorGraph::outgoing(const Factor& factor, double damping
             rhs.col(dim) = joint_eta(remaining);
             const Matrix eliminated = solve_system(joint_lam(remaining, remaining), rhs);
             message.lam.noalias() -= cross * eliminated.leftCols(dim);
+            message.lam = symmetrize(message.lam);
             message.eta.noalias() -= cross * eliminated.col(dim);
         }
         if (damping != 0.0) {
             const auto old = factor.messages[i].rebase(variable.manifold, factor.references[i]);
             message.eta = (1.0 - damping) * message.eta + damping * old.eta;
-            message.lam = (1.0 - damping) * message.lam + damping * old.lam;
+            message.lam = symmetrize((1.0 - damping) * message.lam + damping * old.lam);
         }
     }
     return messages;
 }
 
 void FactorGraph::compute_all_messages(bool local_relin) {
+    check_eta_damping(options.eta_damping);
     std::vector<std::vector<Gaussian>> next(factors_.size());
     std::vector<double> damping(factors_.size(), options.eta_damping);
     if (options.nonlinear_factors && local_relin) {
         for (std::size_t i = 0; i < factors_.size(); ++i) {
             const auto& factor = *factors_[i];
-            damping[i] = factor.iters_since_relin == options.num_undamped_iters
-                ? options.eta_damping : factor.eta_damping;
+            damping[i] = factor.iters_since_relin >= options.num_undamped_iters
+                ? options.eta_damping : 0.0;
         }
     }
 
@@ -289,9 +303,7 @@ void FactorGraph::compute_all_messages(bool local_relin) {
     for (std::size_t i = 0; i < factors_.size(); ++i) {
         factors_[i]->messages = std::move(next[i]);
         factors_[i]->initial_cavities.clear();
-        if (options.nonlinear_factors && local_relin) {
-            factors_[i]->eta_damping = damping[i];
-        }
+        factors_[i]->eta_damping = damping[i];
     }
 }
 
@@ -301,7 +313,7 @@ void FactorGraph::update_belief(Variable& variable, double update_weight) {
     const Vector delta = solve_system(belief.lam, belief.eta);
     Matrix mean = manifold.retract(belief.reference, update_weight * delta);
     auto rebased = belief.rebase(manifold, mean);
-    Matrix cov = solve_system(rebased.lam, Matrix::Identity(manifold.dofs, manifold.dofs));
+    Matrix cov = symmetrize(solve_system(rebased.lam, Matrix::Identity(manifold.dofs, manifold.dofs)));
     variable.mean = std::move(mean);
     variable.belief = std::move(rebased);
     variable.cov = std::move(cov);
@@ -316,6 +328,7 @@ void FactorGraph::update_all_beliefs(double update_weight) {
 
 void FactorGraph::synchronous_iteration(bool local_relin, double update_weight) {
     check_update_weight(update_weight);
+    check_eta_damping(options.eta_damping);
     if (local_relin) {
         relinearise_factors();
     }

@@ -31,16 +31,18 @@ target_compile_definitions(my_gbp_cpp PUBLIC EIGEN_DONT_PARALLELIZE)
 target_link_libraries(my_gbp_cpp PUBLIC Eigen3::Eigen OpenMP::OpenMP_CXX)
 set_target_properties(my_gbp_cpp PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
-set(MY_GBP_CMAKE_INSTALL_DIR "${CMAKE_INSTALL_LIBDIR}/cmake/my_gbp_cpp")
-configure_package_config_file(
-    cmake/my_gbp_cppConfig.cmake.in
-    "${CMAKE_CURRENT_BINARY_DIR}/my_gbp_cppConfig.cmake"
-    INSTALL_DESTINATION "${MY_GBP_CMAKE_INSTALL_DIR}"
-)
-install(TARGETS my_gbp_cpp EXPORT my_gbp_cppTargets ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}")
-install(DIRECTORY include/my_gbp_cpp DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}")
-install(EXPORT my_gbp_cppTargets NAMESPACE my_gbp_cpp:: DESTINATION "${MY_GBP_CMAKE_INSTALL_DIR}")
-install(FILES "${CMAKE_CURRENT_BINARY_DIR}/my_gbp_cppConfig.cmake" DESTINATION "${MY_GBP_CMAKE_INSTALL_DIR}")
+if(NOT SKBUILD)
+    set(MY_GBP_CMAKE_INSTALL_DIR "${CMAKE_INSTALL_LIBDIR}/cmake/my_gbp_cpp")
+    configure_package_config_file(
+        cmake/my_gbp_cppConfig.cmake.in
+        "${CMAKE_CURRENT_BINARY_DIR}/my_gbp_cppConfig.cmake"
+        INSTALL_DESTINATION "${MY_GBP_CMAKE_INSTALL_DIR}"
+    )
+    install(TARGETS my_gbp_cpp EXPORT my_gbp_cppTargets ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}")
+    install(DIRECTORY include/my_gbp_cpp DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}")
+    install(EXPORT my_gbp_cppTargets NAMESPACE my_gbp_cpp:: DESTINATION "${MY_GBP_CMAKE_INSTALL_DIR}")
+    install(FILES "${CMAKE_CURRENT_BINARY_DIR}/my_gbp_cppConfig.cmake" DESTINATION "${MY_GBP_CMAKE_INSTALL_DIR}")
+endif()
 
 if(MY_GBP_BUILD_PYTHON)
     find_package(Python 3.8 REQUIRED COMPONENTS Interpreter Development.Module)
@@ -56,15 +58,19 @@ if(MY_GBP_BUILD_PYTHON)
     find_package(nanobind CONFIG REQUIRED PATHS "${MY_GBP_NANOBIND_DIR}")
     nanobind_add_module(_my_gbp_cpp NB_STATIC src/bindings.cpp)
     target_link_libraries(_my_gbp_cpp PRIVATE my_gbp_cpp)
-    execute_process(
-        COMMAND "${Python_EXECUTABLE}" -c
-                "import os, sys, sysconfig; print(os.path.relpath(sysconfig.get_path('platlib'), sys.prefix))"
-        OUTPUT_VARIABLE MY_GBP_PYTHON_INSTALL_DIR
-        OUTPUT_STRIP_TRAILING_WHITESPACE
-        RESULT_VARIABLE MY_GBP_PYTHON_INSTALL_STATUS
-    )
-    if(NOT MY_GBP_PYTHON_INSTALL_STATUS EQUAL 0 OR NOT MY_GBP_PYTHON_INSTALL_DIR)
-        message(FATAL_ERROR "Could not find the site-packages path for ${Python_EXECUTABLE}")
+    if(SKBUILD)
+        set(MY_GBP_PYTHON_INSTALL_DIR ".")
+    else()
+        execute_process(
+            COMMAND "${Python_EXECUTABLE}" -c
+                    "import os, sys, sysconfig; print(os.path.relpath(sysconfig.get_path('platlib'), sys.prefix))"
+            OUTPUT_VARIABLE MY_GBP_PYTHON_INSTALL_DIR
+            OUTPUT_STRIP_TRAILING_WHITESPACE
+            RESULT_VARIABLE MY_GBP_PYTHON_INSTALL_STATUS
+        )
+        if(NOT MY_GBP_PYTHON_INSTALL_STATUS EQUAL 0 OR NOT MY_GBP_PYTHON_INSTALL_DIR)
+            message(FATAL_ERROR "Could not find the site-packages path for ${Python_EXECUTABLE}")
+        endif()
     endif()
     install(TARGETS _my_gbp_cpp
         LIBRARY DESTINATION "${MY_GBP_PYTHON_INSTALL_DIR}"
