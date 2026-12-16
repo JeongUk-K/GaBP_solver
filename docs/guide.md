@@ -89,7 +89,7 @@ E(δ) = 0.5 * r^T Σ^{-1} r
 
 ---
 
-## 3. OpenMP 병렬화와 멀티로봇 그래프
+## 3. OpenMP 병렬화
 
 ### OpenMP 적용 범위
 
@@ -98,22 +98,6 @@ E(δ) = 0.5 * r^T Σ^{-1} r
 - `add_native_factor()`, `add_native_cross_factor()`, `Manifold::custom()` 콜백이 공유 상태를 수정한다면 사용자 측 동기화가 필요하다.
 - `my_gbp_cpp` CMake 타깃은 OpenMP와의 스레드 과다 생성을 피하기 위해 `EIGEN_DONT_PARALLELIZE`를 `PUBLIC`으로 정의한다. 하위 C++ 타깃에 이 매크로가 함께 전파된다.
 - 실행 전 `OMP_NUM_THREADS` 환경 변수로 스레드 수를 지정한다.
-
-### `MultiRobotGraph_my_gbp` (C++ vs Python 차이)
-
-같은 프로세스 안에서 로봇별 `FactorGraph`와 로봇 간 경계 팩터를 분리해 스케줄링한다.
-
-| 기능 | C++ (`<my_gbp_cpp/multirobot/MultiRobotGraph_my_gbp.h>`) | Python (`from my_gbp_cpp import MultiRobotGraph_my_gbp`) |
-| --- | --- | --- |
-| 생성 | `MultiRobotGraph_my_gbp(std::vector<std::shared_ptr<FactorGraph>>)` | `MultiRobotGraph_my_gbp(robot_count, **graph_options)` |
-| 단일 로봇 내부 반복 | 해당 로봇의 `graph->synchronous_iteration(...)` 직접 호출 | `robots.iterate_internal(robot_id, ...)` |
-| 병렬 내부 반복 | `iterate_internal_parallel(sweeps, local_relin, update_weight)` | `iterate_internal_parallel(sweeps, *, local_relin, update_weight)` |
-| 외부 경계 교환 | `iterate_external(local_relin, update_weight)` | `iterate_external(*, local_relin, update_weight)` |
-| 사용자 경계 팩터 | `add_cross_factor()` / `add_native_cross_factor()` | `add_cross_factor()` |
-| 내장 경계 팩터 | `add_robot_observation()`, `add_se3_between()` | `add_robot_observation()`, `add_se3_between()` |
-
-- `iterate_internal_parallel()`은 로봇 그래프들이 독립이고 비네이티브 콜백 재선형화가 없을 때 로봇 단위로 병렬 실행하며, 내부에서는 중첩 OpenMP 팀을 만들지 않는다.
-- `iterate_external()`은 호출 시점에 로봇 0번 그래프의 `Options`를 경계 팩터 그래프에 동기화한다.
 
 ---
 
@@ -136,20 +120,6 @@ auto custom = my_gbp::Manifold::custom(
 ### 외부 C++ 팩터를 Python에서 쓰기
 
 외부 프로젝트에서 고속 C++ 팩터를 Python `FactorGraph`에 등록하려면, 별도 nanobind 모듈에서 `my_gbp::FactorGraph&`를 받아 내부적으로 `add_native_factor()`를 호출하는 등록 함수를 노출하면 된다. 잔차와 자코비안 평가가 C++에 남아 있으므로 OpenMP 병렬 재선형화 경로를 그대로 사용한다.
-
----
-
-## 5. `solve()`, `prune_before()`, 수명 관리 주의사항
-
-- **Python `solve()`**:
-  - `graph.solve(max_iters=200, tol=1e-6, update_weight=1.0, history=True, history_path="history.csv")`로 반복별 평균과 공분산을 CSV로 저장할 수 있다.
-  - 종료 판정은 **평균 이동량(`mean_change < tol`) 기준**이다. 초기 추정값이 이미 정답과 가까우면 공분산(`cov`)이 그래프 전체에 전파되기 전에 조기 종료될 수 있으므로, 정확한 공분산이 필요하면 `synchronous_iteration()`을 충분한 횟수만큼 호출한다.
-- **`prune_before(first_variable_id)`**:
-  - 지정한 ID보다 작은 변수와 그에 연결된 팩터를 **단순 제거(truncation)**한다. **주변화(marginalization)를 통해 경계 변수에 prior를 자동 생성하지 않으므로**, 슬라이딩 윈도우 추정에서 과거 anchor 정보를 유지하려면 제거 전후에 경계 변수에 적절한 prior 팩터를 직접 추가해야 한다.
-  - 멀티로봇 경계 팩터에 연결된 변수를 제거하려면 먼저 `remove_cross_factor()`로 외부 연결을 해제해야 한다.
-- **C++ 객체 수명**:
-  - `FactorGraph`는 복사할 수 없다.
-  - `add_variable()`이 반환하는 `const Variable&`는 새 변수가 추가되어도 유효하지만(`std::deque` 저장), `prune_before()`로 제거된 변수의 참조/포인터는 무효화된다.
 
 ---
 

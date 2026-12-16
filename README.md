@@ -5,7 +5,7 @@
 - 단계별 실행 튜토리얼: [example/solver_tutorial.ipynb](example/solver_tutorial.ipynb)
 - 알고리즘 규약·심화 API·주의사항: [docs/guide.md](docs/guide.md)
 
-## 빌드와 설치
+## Build & Install
 
 요구 사항: CMake 3.18 이상, Eigen 3.4 이상, OpenMP를 지원하는 C++17 컴파일러. (명령은 저장소 루트에서 실행)
 
@@ -44,7 +44,7 @@ find_package(my_gbp_cpp CONFIG REQUIRED)
 target_link_libraries(your_target PRIVATE my_gbp_cpp::my_gbp_cpp)
 ```
 
-## 빠른 시작
+## Quick Start
 
 ### Python
 
@@ -95,11 +95,11 @@ int main() {
 }
 ```
 
-## 핵심 규약과 옵션
+## Core Principles & Option
 
-### 매니폴드 (SE(2)·SE(3)는 오른쪽 접공간 증분 사용)
+### manifold (SE(2)·SE(3)는 오른쪽 접공간 증분 사용)
 
-| 매니폴드 (C++ / Python) | 상태 표현 | 접공간 순서 |
+| manifold (C++ / Python) | 상태 표현 | 접공간 순서 |
 | --- | --- | --- |
 | `Manifold(Geometry::Euclidean, n)` / `Euclidean(n)` | `n×1` 벡터 | 상태 성분 순서 |
 | `Manifold(Geometry::SE2, 3)` / `SE2()` | `3×3` 변환행렬 | `[ρx, ρy, θ]` |
@@ -110,20 +110,19 @@ int main() {
 - **SE(2)**: `add_pose_prior()`, `add_odometry()`, `add_landmark_observation()`, `add_robot_observation()` ([src/factors/se2_factors.cpp](src/factors/se2_factors.cpp))
 - **SE(3)**: `add_se3_prior()`, `add_se3_between()` ([src/factors/se3_factors.cpp](src/factors/se3_factors.cpp))
 
-### 주요 옵션
+### 
+Options
 
 | 옵션 | 기본값 / 범위 | 설명 |
 | --- | --- | --- |
 | `nonlinear_factors` | `true` | 반복마다 팩터 재선형화 여부. Huber 손실 사용 시 `true` 필요 |
 | `eta_damping` | `0.0` / `[0, 1)` | 팩터 → 변수 메시지에 남길 이전 메시지 비율($\Lambda, \eta$ 동시 적용) |
 | `update_weight` | `1.0` / `(0, 1]` | belief 증분 $\delta$를 상태에 반영하는 비율 (`synchronous_iteration` / `solve`) |
-| `beta`, `min_linear_iters` | `0.0`, `0` | 재선형화 최소 이동 노름 임계값 및 최소 반복 간격 |
-| `num_undamped_iters` | `0` | 재선형화 직후 댐핑을 건너뛸 반복 횟수 |
-| Huber 손실 | 없음 | C++ `huber_threshold`, Python `loss="huber", mahalanobis_threshold=2.0` |
+| Huber loss | False | C++ `huber_threshold`, Python `loss="huber", mahalanobis_threshold=2.0` |
 
 > 댐핑·재선형화 수식, `update_weight`의 선형/비선형 차이, `MultiRobotGraph_my_gbp`, `Manifold::custom()`, `prune_before()` 주의사항은 [docs/guide.md](docs/guide.md)를 참고한다.
 
-## 예제와 검증
+## Example
 
 스레드 수는 실행 전 `OMP_NUM_THREADS`로 조절한다.
 
