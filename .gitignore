@@ -1,0 +1,23 @@
+# CMake configuration, build and install directories
+/build/
+/build-*/
+/cmake-build-*/
+/install/
+/install-*/
+CMakeUserPresets.json
+
+# Python virtual environments and generated files
+/.venv/
+/venv/
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+
+# Build products and local solver output
+*.a
+*.so
+*.so.*
+*.dylib
+*.dll
+*.pyd
+/history.csv
